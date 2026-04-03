@@ -1,0 +1,124 @@
+---
+// 测试页面 - 简化版本
+---
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>测试页面</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background: #000;
+        color: #0f0;
+        font-family: 'Courier New', monospace;
+        padding: 2rem;
+      }
+
+      .archives-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 1.8rem;
+        margin: 2rem 0;
+      }
+
+      .archive-card {
+        background: rgba(0, 10, 0, 0.9);
+        border: 2px solid #0f0;
+        border-radius: 16px;
+        padding: 1.5rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+      }
+
+      .archive-card:hover {
+        border-color: #0f0;
+        box-shadow: 0 0 25px rgba(0, 255, 0, 0.8);
+        transform: translateY(-8px) scale(1.05);
+        z-index: 10;
+      }
+
+      .card-icon {
+        font-size: 2.5rem;
+        margin-bottom: 1rem;
+      }
+
+      .card-title {
+        font-size: 1.4rem;
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+      }
+
+      .card-level {
+        font-size: 0.7rem;
+        color: #ffcc00;
+        background: rgba(255, 204, 0, 0.15);
+        display: inline-block;
+        padding: 0.2rem 0.6rem;
+        border-radius: 20px;
+        margin-bottom: 1rem;
+        border: 1px solid rgba(255, 204, 0, 0.4);
+      }
+
+      .card-desc {
+        font-size: 0.8rem;
+        opacity: 0.8;
+        line-height: 1.4;
+        margin-top: 0.8rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>测试页面</h1>
+    <div class="archives-grid" id="archivesGrid"></div>
+
+    <script>
+      const archives = [
+        {
+          id: "sigma_07",
+          title: "Σ-07 茧房观测局",
+          level: "Σ-ALPHA 级",
+          icon: "🔒",
+          shortDesc: "人类感知完整性保护局 · 最高理事会层级"
+        },
+        {
+          id: "placeholder_01",
+          title: "[未命名档案] 01",
+          level: "未知等级",
+          icon: "📁",
+          shortDesc: "档案内容待补充"
+        }
+      ];
+
+      const grid = document.getElementById('archivesGrid');
+
+      function renderCards() {
+        grid.innerHTML = '';
+        archives.forEach(archive => {
+          const card = document.createElement('div');
+          card.className = 'archive-card';
+          card.setAttribute('data-id', archive.id);
+          
+          card.innerHTML = `
+            <div class="card-icon">${archive.icon}</div>
+            <div class="card-title">${archive.title}</div>
+            <div class="card-level">${archive.level}</div>
+            <div class="card-desc">${archive.shortDesc}</div>
+          `;
+          
+          grid.appendChild(card);
+        });
+      }
+
+      renderCards();
+    </script>
+  </body>
+</html>

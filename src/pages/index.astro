@@ -1,17 +1,727 @@
 ---
-
+// 档案页面主组件 - 赛博朋克风格茧房观测局档案
+// 包含固定左下角密码模块 + 多档案框架
 ---
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Σ局档案终端 // 茧房观测局 // 神经接入点</title>
+    <style>
+        /* ---------- 全局重置与赛博朋克核心变量 ---------- */
+        :root {
+            --neon-green: #0F0;
+            --pure-black: #000;
+            --dark-gray: #1A1A1A;
+            --alert-red: #FF0055;
+            --data-blue: #00CCFF;
+            --warning-yellow: #FFCC00;
+            --soft-green: #AAF0AA;
+            --muted-gray: #6A6A6A;
+            --border-glow: 0 0 5px var(--neon-green), 0 0 2px var(--neon-green);
+            --font-mono: 'Fira Code', 'JetBrains Mono', 'Courier New', monospace;
+            --font-sans: '思源黑体', '更纱黑体', 'Microsoft YaHei', sans-serif;
+        }
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: radial-gradient(circle at 20% 30%, #0a0a0a, #020202);
+            min-height: 100vh;
+            font-family: var(--font-sans);
+            color: var(--neon-green);
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 多层背景纹理 */
+        .bg-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .grid-overlay {
+            background-image: 
+                linear-gradient(var(--neon-green) 1px, transparent 1px),
+                linear-gradient(90deg, var(--neon-green) 1px, transparent 1px);
+            background-size: 24px 24px;
+            opacity: 0.08;
+        }
+
+        .noise-overlay {
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+            opacity: 0.4;
+        }
+
+        .scanlines {
+            background: repeating-linear-gradient(0deg, rgba(0,0,0,0.1) 0px, rgba(0,0,0,0.1) 2px, transparent 2px, transparent 6px);
+            animation: scanMove 8s linear infinite;
+        }
+
+        @keyframes scanMove {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(100%); }
+        }
+
+        /* 主容器 */
+        .terminal-container {
+            position: relative;
+            z-index: 2;
+            max-width: 1600px;
+            margin: 0 auto;
+            border: 1px solid var(--neon-green);
+            box-shadow: 0 0 20px rgba(0,255,0,0.2), inset 0 0 10px rgba(0,255,0,0.1);
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(1px);
+            min-height: calc(100vh - 40px);
+        }
+
+        /* 顶部状态栏 */
+        .status-bar {
+            padding: 8px 16px;
+            background: rgba(0,0,0,0.8);
+            border-bottom: 1px solid var(--neon-green);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            display: flex;
+            justify-content: space-between;
+            letter-spacing: 1px;
+            text-shadow: 0 0 3px var(--neon-green);
+        }
+
+        /* 主体区域 */
+        .main-layout {
+            display: flex;
+            flex-wrap: wrap;
+        }
+
+        /* 档案目录侧边栏 */
+        .archive-tree {
+            width: 260px;
+            border-right: 1px solid rgba(0,255,0,0.3);
+            padding: 20px 12px;
+            font-family: var(--font-mono);
+            font-size: 13px;
+        }
+
+        .tree-item {
+            padding: 10px 0 10px 16px;
+            margin: 6px 0;
+            border-left: 2px solid transparent;
+            transition: all 0.2s;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .tree-item:hover {
+            border-left-color: var(--warning-yellow);
+            color: var(--warning-yellow);
+            text-shadow: 0 0 3px var(--warning-yellow);
+            background: rgba(255,204,0,0.1);
+        }
+
+        .tree-item.active {
+            border-left-color: var(--neon-green);
+            text-shadow: 0 0 4px var(--neon-green);
+            background: rgba(0,255,0,0.1);
+        }
+
+        .tree-lock {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 10px;
+            color: var(--alert-red);
+        }
+
+        /* 中央档案区 */
+        .content-area {
+            flex: 1;
+            padding: 24px;
+            position: relative;
+            min-height: 500px;
+        }
+
+        /* 档案卡片通用样式 */
+        .archive-card {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .archive-card.active-card {
+            display: block;
+                }
+        /* 档案内容锁定状态 - 模糊不可交互 */
+        .content-locked {
+            filter: blur(5px);
+            pointer-events: none;
+            user-select: none;
+            transition: filter 0.3s ease;
+        }
+
+        /* 档案内容解锁状态 */
+        .content-unlocked {
+            filter: blur(0);
+            pointer-events: auto;
+            transition: filter 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 档案头部信息 */
+        .archive-header {
+            border: 1px solid var(--neon-green);
+            padding: 16px 20px;
+            background: rgba(0,0,0,0.6);
+            margin-bottom: 32px;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            position: relative;
+        }
+
+        /* 机构定位部分 */
+        .memo-section {
+            background: rgba(0,0,0,0.5);
+            padding: 20px;
+            border-left: 4px solid var(--alert-red);
+            margin: 24px 0;
+            position: relative;
+        }
+        .memo-section::before {
+            content: "HPPA // 不隶属任何国家";
+            position: absolute;
+            bottom: 8px;
+            right: 16px;
+            font-size: 10px;
+            opacity: 0.3;
+            font-family: monospace;
+            transform: rotate(-5deg);
+        }
+        .prompt-red {
+            color: var(--alert-red);
+            font-weight: bold;
+        }
+        .highlight {
+            color: var(--warning-yellow);
+            animation: subtleGlitch 1.5s infinite;
+            display: inline-block;
+        }
+        @keyframes subtleGlitch {
+            0%,100% { text-shadow: 0 0 0px var(--warning-yellow);}
+            50% { text-shadow: -1px 0 var(--alert-red), 1px 0 var(--data-blue);}
+        }
+        .quote {
+            font-style: italic;
+            color: var(--soft-green);
+            border-left: 2px solid var(--neon-green);
+            padding-left: 16px;
+            margin: 16px 0;
+        }
+
+        /* 信条卡牌 */
+        .creed-card {
+            display: flex;
+            gap: 20px;
+            background: rgba(0,0,0,0.7);
+            border: 1px solid var(--neon-green);
+            padding: 20px;
+            margin: 28px 0;
+            flex-wrap: wrap;
+        }
+        .badge-icon {
+            font-size: 48px;
+            text-align: center;
+            filter: drop-shadow(0 0 4px var(--neon-green));
+        }
+        .creed-text {
+            flex: 1;
+            font-family: var(--font-mono);
+        }
+        .principles {
+            display: flex;
+            gap: 24px;
+            margin-top: 16px;
+            font-size: 13px;
+            flex-wrap: wrap;
+        }
+        .principles span::before {
+            content: "✓ ";
+            color: var(--neon-green);
+        }
+
+        /* 四个部门网格 */
+        .depts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 24px;
+            margin: 40px 0;
+        }
+        .dept-card {
+            background: rgba(0,0,0,0.8);
+            border: 1px solid var(--neon-green);
+            padding: 16px;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            min-height: 320px;
+            position: relative;
+        }
+        .dept-card:hover {
+            box-shadow: 0 0 12px var(--neon-green);
+            border-color: var(--data-blue);
+            transform: translateY(-2px);
+        }
+        .dept-icon { font-size: 32px; margin-bottom: 8px; width: 60px; height: 60px; border-radius: 4px; overflow: hidden; }
+        .dept-name { font-size: 18px; font-weight: bold; }
+        .dept-sub { font-size: 12px; color: var(--data-blue); border-bottom: 1px dashed var(--muted-gray); padding-bottom: 6px; margin-bottom: 10px; }
+        .dept-mission { font-size: 12px; margin: 10px 0; }
+        .dept-roles { list-style: none; font-size: 11px; color: var(--muted-gray); flex-grow: 1; }
+        .dept-roles li::before { content: "▸ "; color: var(--neon-green); }
+        .card-lock { text-align: right; font-size: 11px; color: var(--alert-red); position: absolute; bottom: 10px; right: 16px; }
+
+        /* 断点角色面板 */
+        .agent-panel {
+            display: flex;
+            background: #0a0a0a;
+            border: 1px solid var(--alert-red);
+            margin: 32px 0;
+            padding: 20px;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+        .silhouette {
+            width: 140px;
+            height: 160px;
+            background: linear-gradient(135deg, #1a2a1a, #000);
+            border: 1px solid var(--neon-green);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .silhouette::after {
+            content: "IDENTITY: UNKNOWN";
+            position: absolute;
+            bottom: 4px;
+            background: var(--alert-red);
+            color: black;
+            font-size: 8px;
+            padding: 2px;
+            transform: rotate(-5deg);
+        }
+        .agent-info { flex: 1; font-family: monospace; font-size: 13px; }
+        .access-badge { margin-top: 16px; color: var(--neon-green); animation: pulseGreen 1.5s infinite; }
+        @keyframes pulseGreen {
+            0% { text-shadow: 0 0 2px var(--neon-green); opacity: 0.8;}
+            100% { text-shadow: 0 0 8px var(--neon-green); opacity: 1;}
+        }
+
+        /* 行动记录日志 */
+        .mission-log {
+            border: 1px solid var(--data-blue);
+            padding: 16px;
+            margin: 32px 0;
+        }
+        .timestamp-list { font-family: monospace; font-size: 12px; }
+        .timestamp-list div { margin: 8px 0; border-left: 2px solid var(--muted-gray); padding-left: 12px; }
+        .archivist-note { margin-top: 20px; font-size: 12px; color: var(--warning-yellow); text-align: right; }
+
+        /* 叙事分支 */
+        .narrative-branch {
+            margin: 32px 0;
+            padding: 16px;
+            border: 1px dashed var(--neon-green);
+        }
+        .branch-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 0.5px solid rgba(0,255,0,0.2);
+        }
+        .lock-icon { color: var(--alert-red); }
+
+        /* 固定左下角密码模块 */
+        .fixed-auth {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 100;
+            background: rgba(0,0,0,0.95);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--neon-green);
+            padding: 16px 20px;
+            border-radius: 4px;
+            box-shadow: 0 0 20px rgba(0,255,0,0.3);
+            font-family: var(--font-mono);
+            min-width: 280px;
+        }
+
+        .fixed-auth .prompt-line {
+            font-size: 11px;
+            margin-bottom: 10px;
+            color: var(--neon-green);
+        }
+
+        .fixed-auth input {
+            background: #111;
+            border: 1px solid var(--neon-green);
+            color: var(--neon-green);
+            padding: 8px 12px;
+            font-family: monospace;
+            width: 180px;
+            outline: none;
+            font-size: 12px;
+        }
+
+        .fixed-auth button {
+            background: transparent;
+            border: 1px solid var(--neon-green);
+            color: var(--neon-green);
+            padding: 8px 16px;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-left: 8px;
+        }
+
+        .fixed-auth button:hover {
+            background: var(--neon-green);
+            color: black;
+            box-shadow: 0 0 12px var(--neon-green);
+        }
+
+        .fixed-auth .auth-error {
+            color: var(--alert-red);
+            font-size: 10px;
+            margin-top: 8px;
+            display: none;
+        }
+
+        .fixed-auth .auth-success {
+            color: var(--neon-green);
+            font-size: 10px;
+            margin-top: 8px;
+            display: none;
+        }
+
+        /* 底部命令行区域简化 */
+        .command-footer {
+            border-top: 1px solid var(--neon-green);
+            padding: 12px 24px;
+            background: rgba(0,0,0,0.8);
+            font-family: var(--font-mono);
+            font-size: 12px;
+        }
+        .cursor-blink {
+            background: var(--neon-green);
+            width: 8px;
+            height: 14px;
+            display: inline-block;
+            animation: blink 1s step-end infinite;
+            vertical-align: middle;
+        }
+        @keyframes blink {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .archive-tree { width: 200px; }
+            .fixed-auth { min-width: 240px; padding: 10px 12px; }
+            .fixed-auth input { width: 140px; }
+            .principles { flex-direction: column; gap: 8px; }
+        }
+    </style>
+</head>
+<body>
+<div class="bg-layer grid-overlay"></div>
+<div class="bg-layer noise-overlay"></div>
+<div class="bg-layer scanlines"></div>
+
+<div class="terminal-container">
+    <div class="status-bar">
+        <span>神经终端 v3.1.7 | 加密信道已激活</span>
+        <span>Σ-ALPHA 节点在线</span>
+    </div>
+    <div class="main-layout">
+        <!-- 档案目录侧边栏 -->
+        <div class="archive-tree" id="archiveTree">
+            <div class="tree-item" data-archive="sigma07">
+                <span>Σ-07 茧房观测局</span>
+                <span class="tree-lock">🔒</span>
+            </div>
+            <div class="tree-item" data-archive="sigma12">
+                <span>Σ-12 记忆档案馆</span>
+                <span class="tree-lock">🔒</span>
+            </div>
+            <div class="tree-item" data-archive="sigma04">
+                <span>Σ-04 千禧年遗民名录</span>
+                <span class="tree-lock">🔒</span>
+            </div>
+            <div class="tree-item" data-archive="sigma09">
+                <span>Σ-09 断点个体档案</span>
+                <span class="tree-lock">🔒</span>
+            </div>
+        </div>
+
+        <!-- 中央档案展示区 -->
+        <div class="content-area" id="contentArea">
+            <!-- Σ-07 茧房观测局 -->
+            <div id="sigma07" class="archive-card" style="background-image: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), url('/images/source/sigma07/background.jpg'); background-size: cover; background-position: center; background-repeat: no-repeat;">
+                <div class="archive-header">
+                    <p>[ SYSTEM ACCESS: GRANTED ]</p>
+                    <p>档案编号：Σ-07</p>
+                    <p>正式名称：人类感知完整性保护局（HPPA）</p>
+                    <p>俗称：茧房观测局 | 内部代号：Σ局（Sigma）</p>
+                    <p>安全等级：Σ-ALPHA | 解密需权限：断点级观测员及以上</p>
+                </div>
+                <div class="memo-section">
+                    <div class="memo-line"><span class="prompt-red">>></span> 影子机构 · 成立于<span class="highlight">千禧年之交</span>，不载入任何公开名录。</div>
+                    <div class="memo-line"><span class="prompt-red">>></span> <span class="highlight">匿名创始人</span>据称为“第一批感知断裂者”。</div>
+                    <div class="quote">“我们记录沉默的崩溃，但不叫醒沉睡的人。” —— Σ局内部格言</div>
+                    <div class="memo-line"><span class="prompt-red">>></span> 行动范围：全球茧房化社会，监控日常麻木指数。</div>
+                </div>
+                <div class="creed-card">
+                    <div class="badge-icon">⌿⨀⌿<br>破碎之眼</div>
+                    <div class="creed-text">
+                        <div>◆ 信条：不制造、不拯救、只记录</div>
+                        <div class="principles"><span>不制造幻觉</span><span>不拯救麻木者</span><span>只记录波形</span></div>
+                    </div>
+                </div>
+                <div class="depts-grid">
+                    <div class="dept-card"><div class="dept-icon" style="background-image: url('/images/source/sigma07/dream_catcher_avata.png'); background-size: cover; background-position: center; background-repeat: no-repeat; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px;"></div><div class="dept-name">感知观测部🌀</div><div class="dept-sub">“捕梦人”</div><div class="dept-mission">采集、归档人类麻木数据</div><ul class="dept-roles"><li>情感采样员</li><li>日常性记录员</li><li>“千禧年遗民”联络组</li></ul><div class="card-lock">🔒 LEVEL 3</div></div>
+                    <div class="dept-card"><div class="dept-icon" style="background-image: url('/images/source/sigma07/weaver_avatar.png'); background-size: cover; background-position: center; background-repeat: no-repeat; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px;"></div><div class="dept-name">信息织网部🕸️</div><div class="dept-sub">“织网者”</div><div class="dept-mission">构建社会情绪拓扑图</div><ul class="dept-roles"><li>数据编织师</li><li>茧房密度分析师</li></ul><div class="card-lock">🔒 LEVEL 4</div></div>
+                    <div class="dept-card"><div class="dept-icon" style="background-image: url('/images/source/sigma07/counter_flow_avatar.png'); background-size: cover; background-position: center; background-repeat: no-repeat; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px;"></div><div class="dept-name">逆流干预部🐟</div><div class="dept-sub">“逆流者”</div><div class="dept-mission">选择性唤醒关键节点</div><ul class="dept-roles"><li>临界触发员</li></ul><div class="card-lock">🔒 LEVEL Σ</div></div>
+                    <div class="dept-card"><div class="dept-icon" style="background-image: url('/images/source/sigma07/doorkeeper_avatar.png'); background-size: cover; background-position: center; background-repeat: no-repeat; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px;"></div><div class="dept-name">守门人协议部🔑</div><div class="dept-sub">“守门人”</div><div class="dept-mission">档案边界/权限管理</div><ul class="dept-roles"><li>密钥仲裁者</li></ul><div class="card-lock">🔒 LEVEL Σ-ALPHA</div></div>
+                </div>
+                <div class="agent-panel">
+                    <div class="silhouette" style="background-image: url('/images/source/sigma07/background.jpg'); background-size: cover; background-position: center; background-repeat: no-repeat;">🔻</div>
+                    <div class="agent-info"><div>代号：断点</div><div>真名：[已销毁]</div><div>入职前身份：感知断裂体验者</div><div>入职契机：[信息过载后的匿名发布]</div><div>隶属：感知观测部 · 一线情感采样员</div><div>核心能力：高敏体质</div><div>装备：感知记录仪、离线勋章</div><div class="access-badge">⚡ 最高权限：记忆档案馆访问权 ⚡</div></div>
+                </div>
+                <div class="mission-log"><div style="font-weight:bold;">【行动记录 #街道标本】</div><div class="timestamp-list"><div>[17:23:01] 灰色外套男性 | 4秒虚空往返 | 焦虑相关性肌肉记忆</div><div>[17:31:22] 女性写字楼出口 | 消息触发步态改变 | 情绪远程执行</div><div>[17:45:07] [理想型触发] | 感知峰值 | 未行动化 | 训练放行</div></div><div class="archivist-note">归档员批注：“麻木波形平稳。——步态变化记录已归档至‘可能保留’类别。”</div></div>
+                <div class="narrative-branch"><div>[ 潜在叙事分支 ]</div><div class="branch-item"><span>▸ Σ局的内部张力（干预派 vs 记录派）</span><span class="lock-icon">🔒</span></div><div class="branch-item"><span>▸ 与其他“异类”的接触协议</span><span class="lock-icon">🔒</span></div><div class="branch-item"><span>▸ 与“茧房内的人”的互动准则</span><span class="lock-icon">🔒</span></div><div class="branch-item"><span>▸ 记忆档案馆 · 未解密内容</span><span class="lock-icon">🔒</span></div><div class="branch-item"><span>▸ “千禧年遗民”消亡预警</span><span class="lock-icon">🔒</span></div></div>
+            </div>
+
+            <!-- Σ-12 记忆档案馆 -->
+            <div id="sigma12" class="archive-card">
+                <div class="archive-header"><p>[ 记忆档案馆 · 受限节点 ]</p><p>档案编号：Σ-12</p><p>正式名称：记忆档案馆</p><p>安全等级：Σ-BETA</p></div>
+                <div class="memo-section"><div class="memo-line"><span class="prompt-red">>></span> 存储所有“被遗忘的感知碎片”</div><div class="memo-line"><span class="prompt-red">>></span> 馆藏量：约4700万份情感采样记录</div><div class="quote">“记忆是最后的抵抗。” —— 档案馆格言</div></div>
+                <div class="creed-card"><div class="badge-icon">📀📚</div><div class="creed-text"><div>◆ 馆藏分类：日常麻木档案 / 临界事件记录 / 千禧年特藏</div><div class="principles"><span>永久保存</span><span>禁止篡改</span><span>断点可阅</span></div></div></div>
+                <div class="archivist-note" style="margin-top:20px;">※ 该档案需Σ-12级权限解锁 ※</div>
+            </div>
+
+            <!-- Σ-04 千禧年遗民名录 -->
+            <div id="sigma04" class="archive-card">
+                <div class="archive-header"><p>[ 千禧年遗民名录 ]</p><p>档案编号：Σ-04</p><p>安全等级：Σ-GAMMA</p><p>记录跨度：1999年 - 2001年感知断裂者</p></div>
+                <div class="memo-section"><div class="memo-line"><span class="prompt-red">>></span> 共记录遗民数量：<span class="highlight">2,847人</span></div><div class="memo-line"><span class="prompt-red">>></span> 现存活跃节点：<span class="highlight">已不足120人</span></div><div class="quote">“千禧年之交，第一批感知断裂者从茧房中醒来。”</div></div>
+                <div class="agent-panel"><div class="silhouette">👥 群体剪影</div><div class="agent-info"><div>特征：高敏体质 / 信息过载耐受</div><div>现状：多数已沉寂，部分转入Σ局</div><div class="access-badge">⚠️ 消亡预警已激活</div></div></div>
+            </div>
+
+            <!-- Σ-09 断点个体档案 -->
+            <div id="sigma09" class="archive-card">
+                <div class="archive-header"><p>[ 断点个体档案 ]</p><p>档案编号：Σ-09</p><p>类型：一线采样员记录</p></div>
+                <div class="agent-panel"><div class="silhouette">🔻 断点标识</div><div class="agent-info"><div>代号：断点</div><div>入职批次：第一批</div><div>采样覆盖率：███ 87%</div><div>状态：活跃</div><div class="access-badge">⚡ 离线勋章持有者 ⚡</div></div></div>
+                <div class="mission-log"><div>【采样记录节选】</div><div class="timestamp-list"><div>[2024.03.15] 高新区 · 麻木指数 7.2</div><div>[2024.03.22] 中央商务区 · 情感峰值衰减</div></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部命令行 -->
+    <div class="command-footer">
+        <span>>_ 神经终端就绪</span>
+        <span class="cursor-blink"></span>
+    </div>
+</div>
+
+<!-- 固定左下角密码模块 -->
+<div class="fixed-auth" id="fixedAuth">
+    <div class="prompt-line">> 请输入档案访问密钥</div>
+    <div>
+        <input type="password" id="globalPass" placeholder="sigma_XX" autocomplete="off">
+        <button id="globalAuthBtn">验证</button>
+    </div>
+    <div class="auth-error" id="globalAuthError">>> 密钥无效 · 访问拒绝</div>
+    <div class="auth-success" id="globalAuthSuccess">✓ 档案已解锁</div>
+</div>
+
+<script>
+    // 档案解锁状态存储
+    const unlockedArchives = {
+        sigma07: false,
+        sigma12: false,
+        sigma04: false,
+        sigma09: false
+    };
+
+    // 当前激活的档案
+    let currentArchive = 'sigma07';
+
+    // 获取档案对应的密码
+    function getPasswordForArchive(archiveId) {
+        const map = {
+            sigma07: 'sigma_07',
+            sigma12: 'sigma_12',
+            sigma04: 'sigma_04',
+            sigma09: 'sigma_09'
+        };
+        return map[archiveId];
+    }
+
+    // 切换档案显示
+    function switchArchive(archiveId) {
+        // 隐藏所有档案卡片
+        document.querySelectorAll('.archive-card').forEach(card => {
+            card.classList.remove('active-card');
+        });
+        // 显示选中的档案卡片
+        const targetCard = document.getElementById(archiveId);
+        if (targetCard) {
+            targetCard.classList.add('active-card');
+            currentArchive = archiveId;
+        }
+        
+        // 根据解锁状态应用模糊效果
+        if (unlockedArchives[archiveId]) {
+            targetCard.classList.remove('content-locked');
+            targetCard.classList.add('content-unlocked');
+        } else {
+            targetCard.classList.add('content-locked');
+            targetCard.classList.remove('content-unlocked');
+        }
+        // 更新侧边栏激活样式
+        document.querySelectorAll('.tree-item').forEach(item => {
+            item.classList.remove('active');
+            if (item.getAttribute('data-archive') === archiveId) {
+                item.classList.add('active');
+            }
+        });
+        
+        // 更新密码输入框的提示（可选）
+        const inputField = document.getElementById('globalPass');
+        if (inputField) {
+            inputField.placeholder = `sigma_${archiveId.slice(-2)}`;
+        }
+    }
+
+    // 解锁指定档案
+    function unlockArchive(archiveId) {
+        if (unlockedArchives[archiveId]) return true;
+        
+        unlockedArchives[archiveId] = true;
+        
+        // 移除侧边栏锁图标
+        const treeItem = document.querySelector(`.tree-item[data-archive="${archiveId}"]`);
+        if (treeItem) {
+            const lockSpan = treeItem.querySelector('.tree-lock');
+            if (lockSpan) lockSpan.style.display = 'none';
+        }
+        
+        // 如果当前显示的就是这个档案，移除模糊效果
+        if (currentArchive === archiveId) {
+            const currentCard = document.getElementById(currentArchive);
+            if (currentCard) {
+                currentCard.classList.remove('content-locked');
+                currentCard.classList.add('content-unlocked');
+            }
+            
+            // 添加脉冲特效
+            const container = document.querySelector('.terminal-container');
+            container.classList.add('success-flash');
+            setTimeout(() => container.classList.remove('success-flash'), 500);
+        }
+        
+        return true;
+    }
+
+    // 验证密码
+    function verifyAndUnlock() {
+        const input = document.getElementById('globalPass');
+        const enteredKey = input.value.trim();
+        const errorDiv = document.getElementById('globalAuthError');
+        const successDiv = document.getElementById('globalAuthSuccess');
+        
+        // 获取当前档案的预期密码
+        const expectedPassword = getPasswordForArchive(currentArchive);
+        
+        if (enteredKey === expectedPassword) {
+            // 密码正确，解锁当前档案
+            unlockArchive(currentArchive);
+            errorDiv.style.display = 'none';
+            successDiv.style.display = 'block';
+            input.value = '';
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 2000);
+            
+            // 添加脉冲效果
+            const contentCard = document.getElementById(currentArchive);
+            if (contentCard) {
+                contentCard.style.animation = 'none';
+                setTimeout(() => contentCard.style.animation = 'fadeIn 0.3s ease', 10);
+            }
+        } else {
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 2000);
+        }
+    }
+
+    // 初始化：显示第一个档案，绑定事件
+    function init() {
+        // 默认显示Σ-07
+        switchArchive('sigma07');
+        // 初始锁定所有档案内容
+        document.querySelectorAll('.archive-card').forEach(card => {
+            card.classList.add('content-locked');
+            card.classList.remove('content-unlocked');
+        });     
+        // 绑定侧边栏点击事件
+        document.querySelectorAll('.tree-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                const archiveId = item.getAttribute('data-archive');
+                if (archiveId) {
+                    switchArchive(archiveId);
+                    // 清空密码输入框
+                    const inputField = document.getElementById('globalPass');
+                    if (inputField) inputField.value = '';
+                }
+            });
+        });
+        
+        // 绑定验证按钮
+        const authBtn = document.getElementById('globalAuthBtn');
+        if (authBtn) {
+            authBtn.addEventListener('click', verifyAndUnlock);
+        }
+        
+        // 绑定回车
+        const passInput = document.getElementById('globalPass');
+        if (passInput) {
+            passInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    verifyAndUnlock();
+                }
+            });
+        }
+    }
+    
+    init();
+</script>
+</body>
 </html>
